@@ -1,0 +1,1107 @@
+<title>Petualangan Kata · 印尼语词之冒险</title>
+<style>
+  :root{
+    --ink:#e8e3f5; --dim:#9d94b8; --gold:#f5c542; --red:#e4564a;
+    --panel:#1c1630; --panel2:#241d3d; --edge:#4b3f77; --green:#46b95a;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; min-height:100vh; background:#0c0a14;
+    color:var(--ink); font-family:ui-monospace,"SFMono-Regular",Menlo,Consolas,
+      "PingFang SC","Microsoft YaHei",monospace;
+    display:flex; flex-direction:column; align-items:center;
+    padding:16px 12px 40px; gap:14px;
+    background-image:
+      radial-gradient(circle at 20% 10%, #1d1636 0%, transparent 55%),
+      radial-gradient(circle at 85% 80%, #16233a 0%, transparent 55%);
+  }
+  h1{
+    margin:0; font-size:clamp(18px,3.4vw,30px); letter-spacing:.14em;
+    color:var(--gold); text-shadow:0 3px 0 #8a6a12, 0 0 24px rgba(245,197,66,.35);
+  }
+  .sub{margin:0; font-size:12px; color:var(--dim); letter-spacing:.16em}
+  #wrap{position:relative; width:100%; max-width:980px}
+  canvas{
+    display:block; width:100%; height:auto; image-rendering:pixelated;
+    border:4px solid var(--edge); border-radius:8px; background:#0f1a12;
+    box-shadow:0 0 0 4px #0c0a14, 0 18px 44px rgba(0,0,0,.65);
+    touch-action:none;
+  }
+  /* ---- HUD in DOM so CJK text stays crisp (canvas is 320px wide, upscaled) ---- */
+  #hud{position:absolute; inset:0; pointer-events:none; font-size:13px; letter-spacing:.04em}
+  .hudBar{
+    position:absolute; left:0; right:0; display:flex; align-items:center; gap:12px;
+    padding:7px 12px; background:linear-gradient(180deg,rgba(8,6,18,.88),rgba(8,6,18,.55));
+  }
+  .hudBar.top{top:0; border-radius:5px 5px 0 0}
+  .hudBar.bot{bottom:0; flex-direction:column; align-items:stretch; gap:5px;
+    background:linear-gradient(0deg,rgba(8,6,18,.9),rgba(8,6,18,.45)); border-radius:0 0 5px 5px}
+  #hearts{letter-spacing:2px; font-size:15px; text-shadow:0 2px 0 rgba(0,0,0,.5)}
+  #hearts .f{color:#e4564a} #hearts .e{color:#4a3050}
+  #rp{color:var(--gold)}
+  #zoneName{margin-left:auto; color:#cfc7e6}
+  .barRow{display:flex; justify-content:space-between; font-size:11.5px; color:#9d94b8}
+  #barTrack{height:6px; background:#332a52; border-radius:3px; overflow:hidden}
+  #barFill{height:100%; width:0; border-radius:3px; transition:width .25s}
+  #toast{
+    position:absolute; left:50%; top:38%; transform:translate(-50%,-50%);
+    background:rgba(8,6,18,.92); border:2px solid var(--edge); border-radius:7px;
+    padding:9px 16px; font-size:14px; color:#fff; white-space:nowrap; opacity:0;
+    transition:opacity .18s; box-shadow:0 8px 26px rgba(0,0,0,.6);
+  }
+  #toast.on{opacity:1}
+  /* ---- overlay panels drawn in DOM (crisp text) ---- */
+  .layer{
+    position:absolute; inset:0; display:none; align-items:center; justify-content:center;
+    padding:4%; backdrop-filter:blur(2px); background:rgba(8,6,16,.72); border-radius:8px;
+  }
+  .layer.on{display:flex}
+  .panel{
+    width:100%; max-width:620px; max-height:100%; overflow:auto;
+    background:linear-gradient(180deg,var(--panel2),var(--panel));
+    border:3px solid var(--edge); border-radius:10px; padding:18px 20px;
+    box-shadow:0 14px 40px rgba(0,0,0,.6);
+  }
+  .panel h2{margin:0 0 4px; font-size:16px; color:var(--gold); letter-spacing:.08em}
+  .panel .tag{font-size:11px; color:var(--dim); letter-spacing:.12em; margin-bottom:12px}
+  .rule-line{font-size:12.5px; line-height:1.85; white-space:pre-wrap; color:#cfc7e6}
+  .q-word{
+    font-size:clamp(26px,5vw,40px); color:#fff; text-align:center; margin:6px 0 2px;
+    letter-spacing:.04em; text-shadow:0 0 22px rgba(245,197,66,.35);
+  }
+  .q-ask{text-align:center; font-size:12px; color:var(--dim); letter-spacing:.1em; margin-bottom:14px}
+  .opts{display:grid; grid-template-columns:1fr 1fr; gap:9px}
+  @media(max-width:520px){.opts{grid-template-columns:1fr}}
+  .opt{
+    display:flex; align-items:center; gap:9px; text-align:left; cursor:pointer;
+    background:#2c2450; border:2px solid #473a75; color:var(--ink);
+    padding:11px 12px; border-radius:7px; font:inherit; font-size:14px;
+    transition:transform .07s, background .12s, border-color .12s;
+  }
+  .opt:hover{background:#3a2f68; border-color:#6b58a8; transform:translateY(-1px)}
+  .opt b{
+    flex:none; width:20px; height:20px; display:grid; place-items:center;
+    background:#0f0c1c; border-radius:4px; font-size:11px; color:var(--gold);
+  }
+  .opt.good{background:#1d5e33; border-color:#46b95a}
+  .opt.bad{background:#6a1f1f; border-color:#e4564a}
+  .verdict{margin-top:13px; font-size:12.5px; line-height:1.7; min-height:34px; color:#cfc7e6}
+  .verdict .ok{color:var(--green)} .verdict .no{color:var(--red)}
+  .btn{
+    background:var(--gold); color:#2a1f04; border:0; padding:9px 18px; border-radius:6px;
+    font:inherit; font-size:13px; font-weight:700; cursor:pointer; letter-spacing:.06em;
+  }
+  .btn:hover{filter:brightness(1.1)}
+  .btn.ghost{background:#2c2450; color:var(--ink); border:2px solid #473a75}
+  .row{display:flex; gap:9px; justify-content:center; margin-top:15px; flex-wrap:wrap}
+  /* journal */
+  .jgrid{display:grid; grid-template-columns:repeat(auto-fill,minmax(168px,1fr)); gap:7px; margin-top:10px}
+  .jcard{background:#241d3d; border:1px solid #3b3163; border-radius:6px; padding:7px 9px; font-size:11.5px}
+  .jcard.locked{opacity:.32}
+  .jcard .i{color:var(--gold); font-size:13px}
+  .jcard .e{color:var(--dim)} .jcard .h{color:#7fd3a6; font-size:10.5px; margin-top:3px}
+  .jtab{display:flex; gap:6px; flex-wrap:wrap; margin-top:8px}
+  .jtab button{
+    background:#2c2450; border:2px solid #473a75; color:var(--dim); font:inherit;
+    font-size:11px; padding:5px 10px; border-radius:5px; cursor:pointer;
+  }
+  .jtab button.on{background:var(--gold); color:#2a1f04; border-color:var(--gold)}
+  /* controls */
+  #keys{font-size:11px; color:var(--dim); text-align:center; line-height:2; letter-spacing:.06em}
+  #keys kbd{background:#241d3d; border:1px solid #473a75; border-bottom-width:2px;
+    border-radius:4px; padding:2px 6px; color:var(--ink); font:inherit; font-size:10.5px}
+  #pad{display:none; gap:10px; align-items:center; justify-content:center; width:100%; max-width:520px}
+  @media(hover:none) and (pointer:coarse){#pad{display:flex}}
+  .dpad{display:grid; grid-template-columns:repeat(3,46px); grid-template-rows:repeat(3,46px); gap:4px}
+  .dpad button,.abtn{
+    background:#2c2450; border:2px solid #473a75; color:var(--ink);
+    border-radius:8px; font:inherit; font-size:16px; touch-action:none; user-select:none;
+  }
+  .dpad button:active,.abtn:active{background:var(--gold); color:#2a1f04}
+  .abtn{width:66px; height:66px; font-size:12px; font-weight:700}
+  .acol{display:flex; gap:8px}
+</style>
+
+<h1>⚔ PETUALANGAN KATA ⚔</h1>
+<p class="sub">印尼语词之冒险 · 中英印三语关联 · 200 词</p>
+
+<div id="wrap">
+  <canvas id="cv" width="320" height="240"></canvas>
+
+  <div id="hud">
+    <div class="hudBar top">
+      <span id="hearts"></span>
+      <span id="rp">Rp 0</span>
+      <span id="zoneName"></span>
+    </div>
+    <div class="hudBar bot">
+      <div class="barRow"><span id="barLeft"></span><span id="barRight"></span></div>
+      <div id="barTrack"><div id="barFill"></div></div>
+    </div>
+    <div id="toast"></div>
+  </div>
+
+  <div class="layer" id="lRule"><div class="panel">
+    <h2 id="rTitle"></h2><div class="tag" id="rTag"></div>
+    <div class="rule-line" id="rBody"></div>
+    <div class="row"><button class="btn" data-close="lRule">明白了 (Space)</button></div>
+  </div></div>
+
+  <div class="layer" id="lBattle"><div class="panel">
+    <div class="tag" id="bTag"></div>
+    <div class="q-word" id="bWord"></div>
+    <div class="q-ask" id="bAsk"></div>
+    <div class="opts" id="bOpts"></div>
+    <div class="verdict" id="bVerdict"></div>
+    <div class="row" id="bNext" style="display:none">
+      <button class="btn" id="bNextBtn">继续 (Space)</button>
+    </div>
+  </div></div>
+
+  <div class="layer" id="lJournal"><div class="panel">
+    <h2>📖 Buku Kata · 词之图鉴</h2>
+    <div class="tag" id="jCount"></div>
+    <div class="jtab" id="jTabs"></div>
+    <div class="jgrid" id="jGrid"></div>
+    <div class="row">
+      <button class="btn" data-close="lJournal">返回 (Tab)</button>
+      <button class="btn ghost" id="jReset">重置存档</button>
+    </div>
+  </div></div>
+
+  <div class="layer on" id="lTitle"><div class="panel" style="text-align:center">
+    <h2>Selamat datang, Pengembara!</h2>
+    <div class="tag">欢迎，旅人</div>
+    <div class="rule-line" style="text-align:left">五片土地，五条规律，两百个词。
+每片土地的「词兽」守着一批印尼语单词 ——
+用剑击中它，答对它的问题，那个词就归你了。
+
+长老会告诉你这片土地的<b>规律</b>。
+学会规律，你不是在背单词，是在<b>推导</b>单词。
+
+🟢 借词村 · 英文同源     🟠 闽南市场 · 中文借词
+🟡 荷兰老城 · 荷式器物   🟣 核心古庙 · 语法骨架
+🩵 词缀森林 · 一词生五词</div>
+    <div class="row">
+      <button class="btn" id="startBtn">开始冒险 (Space)</button>
+      <button class="btn ghost" id="contBtn" style="display:none">继续存档</button>
+    </div>
+  </div></div>
+</div>
+
+<div id="keys">
+  <kbd>↑↓←→</kbd>/<kbd>WASD</kbd> 移动 &nbsp; <kbd>Space</kbd> 挥剑 &nbsp;
+  <kbd>E</kbd> 对话/开箱 &nbsp; <kbd>Tab</kbd> 图鉴 &nbsp; <kbd>R</kbd> 重听发音 &nbsp; <kbd>M</kbd> 静音
+</div>
+
+<div id="pad">
+  <div class="dpad">
+    <span></span><button data-k="ArrowUp">▲</button><span></span>
+    <button data-k="ArrowLeft">◀</button><span></span><button data-k="ArrowRight">▶</button>
+    <span></span><button data-k="ArrowDown">▼</button><span></span>
+  </div>
+  <div class="acol">
+    <button class="abtn" data-k=" ">剑</button>
+    <button class="abtn" data-k="e">话</button>
+    <button class="abtn" data-k="Tab">书</button>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   1. WORD DATA — 5 tiers, ~218 words
+   ============================================================ */
+const TIERS=[
+{key:'serapan',name:'Kampung Serapan',zh:'借词村',sub:'Tier 1 · 英文同源词',hue:'#46b95a',
+ elder:'Pak Adi',
+ rule:{title:'规律一 · 英文 → 印尼语的拼写变形',body:
+`印尼语吸收了大量英文与国际词，只是把拼写「印尼化」了。
+掌握下面 6 条，你立刻能「看懂」几百个词：
+
+  ① -tion / -sion  →  -si     television → televisi
+  ② -ty            →  -tas    university → universitas
+  ③ ph             →  f       photo      → foto
+  ④ 硬音 c         →  k       computer   → komputer
+  ⑤ -ic / -ical    →  -is     economic   → ekonomis
+  ⑥ 词尾辅音丛     →  补元音   card       → kartu
+
+⚠️ 陷阱：nasi 不是 nation —— 它是「米饭」。`},
+ words:[
+ ['taksi','taxi','出租车','x → ks'],['bus','bus','公共汽车','原样保留'],
+ ['kopi','coffee','咖啡','ee → i'],['polisi','police','警察','-ce → -si'],
+ ['universitas','university','大学','-ty → -tas'],['stasiun','station','车站','-tion → -siun'],
+ ['televisi','television','电视','-sion → -si'],['radio','radio','收音机','原样保留'],
+ ['hotel','hotel','酒店','原样保留'],['restoran','restaurant','餐厅','-ant → -an'],
+ ['apotek','pharmacy','药房','荷 apotheek'],['dokter','doctor','医生','-or → -er'],
+ ['bank','bank','银行','原样保留'],['kantor','office','办公室','荷 kantoor'],
+ ['musik','music','音乐','c → k'],['foto','photo','照片','ph → f'],
+ ['film','movie','电影','原样保留'],['menit','minute','分钟','-ute → -it'],
+ ['komputer','computer','电脑','c → k'],['internet','internet','互联网','原样保留'],
+ ['kartu','card','卡片','词尾补元音 u'],['tiket','ticket','票','ck → k'],
+ ['paspor','passport','护照','荷 paspoort'],['visa','visa','签证','原样保留'],
+ ['sepeda','bicycle','自行车','← velocipede'],['motor','motorbike','摩托车','截短 motor'],
+ ['mobil','car','汽车','← auto-mobile'],['telepon','telephone','电话','ph → p'],
+ ['kualitas','quality','质量','qu→ku, -ty→-tas'],['ekonomi','economy','经济','c → k'],
+ ['politik','politics','政治','-cs → -k'],['informasi','information','信息','-tion → -si'],
+ ['situasi','situation','情况','-tion → -si'],['kondisi','condition','条件','-tion → -si'],
+ ['aktivitas','activity','活动','-ty → -tas'],['organisasi','organization','组织','-tion → -si'],
+ ['nasional','national','国家的','-al 保留'],['sistem','system','系统','y → i'],
+ ['produk','product','产品','-ct → -k'],['proyek','project','项目','j → y'],
+ ['lampu','lamp','灯','词尾补元音 u'],['gelas','glass','玻璃杯','荷 glas'],
+ ['botol','bottle','瓶子','-le → -ol'],['koper','suitcase','行李箱','荷 koffer'],
+ ['ekonomis','economical','经济实惠的','-ical → -is']]},
+
+{key:'pasar',name:'Pasar Hokkien',zh:'闽南市场',sub:'Tier 2 · 闽南语借词',hue:'#e0803a',
+ elder:'Bu Lian',
+ rule:{title:'规律二 · 闽南语借词 —— 中文母语者的免费午餐',body:
+`几百年下南洋的华人把闽南话带进了印尼语，
+大多集中在「吃的」和「日常口语」上。
+用闽南话（或方言直觉）念一遍，往往就懂了：
+
+  teh   = 茶 tê        mie  = 麵 mī
+  tahu  = 豆腐 tāu-hū   kue  = 粿 ké
+  bihun = 米粉          angpau = 紅包
+  gua   = 我 góa       lu   = 汝 lú
+
+💡 彩蛋：英文 ketchup 源自闽南话「鮭汁 kê-tsiap」，
+   经马来／印尼语传入英国。印尼语 kecap = 酱油。`},
+ words:[
+ ['teh','tea','茶','闽南 茶 tê'],['mie','noodles','面条','闽南 麵 mī'],
+ ['bakmi','meat noodles','肉面','闽南 肉麵'],['tahu','tofu','豆腐','闽南 豆腐 tāu-hū'],
+ ['tauge','bean sprouts','豆芽','闽南 豆芽'],['bihun','rice vermicelli','米粉','闽南 米粉'],
+ ['kecap','soy sauce','酱油','闽南 鮭汁 → ketchup'],['kue','cake','糕点','闽南 粿 ké'],
+ ['angpau','red envelope','红包','闽南 紅包'],['cincau','grass jelly','仙草','闽南 仙草'],
+ ['loteng','attic','阁楼','闽南 樓頂'],['gua','I (slang)','我（口语）','闽南 我 góa'],
+ ['lu','you (slang)','你（口语）','闽南 汝 lú'],['bakso','meatball','肉丸','闽南 肉酥'],
+ ['lumpia','spring roll','春卷','闽南 潤餅'],['sampan','small boat','舢板','闽南 舢舨'],
+ ['toko','shop','商店','闽南 土庫'],['cap','brand / stamp','牌子','闽南 甲']]},
+
+{key:'belanda',name:'Kota Belanda',zh:'荷兰老城',sub:'Tier 3 · 荷兰语借词',hue:'#c9a227',
+ elder:'Opa Jan',
+ rule:{title:'规律三 · 荷兰语借词 —— 用你的英语去「猜」',body:
+`荷兰统治印尼约 350 年，留下大量日常器物词。
+荷兰语与英语是近亲，所以你可以拆开来猜：
+
+  kulkas   ← koelkast  = cool + case   → 冰箱
+  handuk   ← handdoek  = hand + cloth  → 毛巾
+  wastafel ← wastafel  = wash + table  → 洗手池
+  bioskop  ← bioscoop  = bioscope      → 电影院
+  rokok    ← roken     = to smoke      → 香烟
+  keran    ← kraan     = crane/tap     → 水龙头
+
+💡 技巧：先大声读出来，再问「这像哪个英文词？」`},
+ words:[
+ ['kulkas','refrigerator','冰箱','koelkast = cool+case'],['handuk','towel','毛巾','handdoek = hand+cloth'],
+ ['knalpot','exhaust pipe','排气管','荷 knalpot'],['wortel','carrot','胡萝卜','wortel = root'],
+ ['buncis','green beans','豆角','boontjes = beans'],['gratis','free of charge','免费','荷 gratis'],
+ ['koran','newspaper','报纸','荷 krant'],['oma','grandma','奶奶','荷 oma'],
+ ['opa','grandpa','爷爷','荷 opa'],['om','uncle','叔叔','荷 oom'],
+ ['tante','aunt','阿姨','荷 tante'],['rokok','cigarette','香烟','roken = to smoke'],
+ ['sepatu','shoe','鞋','葡 sapato'],['bioskop','cinema','电影院','荷 bioscoop'],
+ ['setrika','clothes iron','熨斗','strijken = to iron'],['asbak','ashtray','烟灰缸','as+bak = ash+tray'],
+ ['wastafel','washbasin','洗手池','wash + table'],['bengkel','repair shop','修车厂','winkel = shop'],
+ ['loket','ticket window','售票窗口','荷 loket'],['amplop','envelope','信封','荷 envelop'],
+ ['tas','bag','包','荷 tas'],['keran','tap / faucet','水龙头','kraan = crane'],
+ ['gorden','curtain','窗帘','荷 gordijn'],['ember','bucket','桶','荷 emmer'],
+ ['rekening','bank account','账户','rekening = reckoning']]},
+
+{key:'candi',name:'Candi Inti',zh:'核心古庙',sub:'Tier 4 · 核心功能词',hue:'#8a6fc9',
+ elder:'Resi Wira',
+ rule:{title:'规律四 · 核心功能词 —— 占日常对话 60% 的骨架',body:
+`这些必须硬背，但它们是回报最高的投资。
+好消息：印尼语语法几乎 = 中文语法。
+
+  · 无时态   Saya makan = 我吃／我吃了／我要吃（靠时间词区分）
+  · 无性别   dia = 他／她／它（和中文口语一样）
+  · 无单复数 orang-orang = 人们（重叠即复数）
+  · 语序SVO  Saya makan nasi = 我 吃 饭（逐字对应！）
+
+否定词二选一：
+  tidak → 否定动词/形容词   Saya tidak makan  我不吃
+  bukan → 否定名词         Ini bukan kopi    这不是咖啡
+
+数字规律：se- = 「一」
+  sepuluh 十   seratus 一百   seribu 一千`},
+ words:[
+ ['saya','I / me (polite)','我（正式）','代词'],['aku','I / me (casual)','我（亲密）','代词'],
+ ['kamu','you (casual)','你','代词'],['Anda','you (polite)','您','代词·大写'],
+ ['dia','he / she / it','他/她/它','不分性别！'],['kami','we (excl. you)','我们（不含你）','排除式'],
+ ['kita','we (incl. you)','咱们（含你）','包含式'],['mereka','they','他们','代词'],
+ ['apa','what','什么','疑问词'],['siapa','who','谁','si + apa'],
+ ['mana','where / which','哪里','di mana 在哪'],['kapan','when','什么时候','疑问词'],
+ ['bagaimana','how','怎么样','疑问词'],['kenapa','why','为什么','= mengapa'],
+ ['berapa','how much','多少','疑问词'],['ini','this','这','近指'],
+ ['itu','that','那','远指'],['sini','here','这里','s + ini'],
+ ['sana','there','那里','s + ana'],['satu','one','一','数字'],
+ ['dua','two','二','数字'],['tiga','three','三','数字'],
+ ['empat','four','四','数字'],['lima','five','五','数字'],
+ ['enam','six','六','数字'],['tujuh','seven','七','数字'],
+ ['delapan','eight','八','数字'],['sembilan','nine','九','数字'],
+ ['sepuluh','ten','十','se(一) + puluh(十)'],['seratus','hundred','一百','se + ratus'],
+ ['seribu','thousand','一千','se + ribu'],['ada','to have / there is','有 / 在','动词'],
+ ['pergi','to go','去','动词'],['datang','to come','来','动词'],
+ ['makan','to eat','吃','动词'],['minum','to drink','喝','动词'],
+ ['tidur','to sleep','睡','动词'],['bangun','to wake / build','起床/建造','动词'],
+ ['duduk','to sit','坐','动词'],['berdiri','to stand','站','ber + diri'],
+ ['lihat','to see','看','动词'],['dengar','to hear','听','动词'],
+ ['bicara','to speak','说','动词'],['tahu','to know','知道','⚠️ 同形 tahu=豆腐'],
+ ['mau','to want','想要','动词'],['suka','to like','喜欢','动词'],
+ ['cinta','to love','爱','动词'],['beli','to buy','买','动词'],
+ ['jual','to sell','卖','动词'],['pakai','to use / wear','用/穿','动词'],
+ ['tidak','not (verb/adj)','不','否定动词/形容词'],['bukan','not (noun)','不是','否定名词'],
+ ['ya','yes','是的','肯定'],['sudah','already','已经','完成体'],
+ ['belum','not yet','还没','未完成'],['akan','will','将要','将来'],
+ ['sedang','currently -ing','正在','进行体'],['juga','also','也','副词'],
+ ['di','at / in','在','介词'],['ke','to (direction)','到/往','介词'],
+ ['dari','from','从','介词'],['dengan','with','和/用','介词'],
+ ['untuk','for','为了','介词'],['dan','and','和','连词'],
+ ['atau','or','或者','连词'],['tetapi','but','但是','= tapi'],
+ ['karena','because','因为','连词'],['kalau','if','如果','连词']]},
+
+{key:'imbuhan',name:'Hutan Imbuhan',zh:'词缀森林',sub:'Tier 5 · 词根 + 词缀',hue:'#2f8f8f',
+ elder:'Nyi Sari',
+ rule:{title:'规律五 · 词缀 —— 把 200 词撬成 800 词的杠杆',body:
+`印尼语最大的效率来源：一个词根 + 词缀 = 4~5 个词。
+
+  me-      → 主动动词   tulis(写)   → menulis(写)
+  di-      → 被动动词   tulis       → ditulis(被写)
+  ber-     → 拥有/处于  hasil(结果) → berhasil(成功)
+  pe-      → 做…的人    tulis       → penulis(作家)
+  -an      → 结果/事物  makan(吃)   → makanan(食物)
+  ke-…-an  → 抽象名词   baik(好)    → kebaikan(善良)
+  per-…-an → 事件/制度  nikah(婚)   → pernikahan(婚礼)
+
+示范一个词根开出四个词：
+  hasil(结果) → berhasil(成功) → menghasilkan(产生) → penghasilan(收入)`},
+ words:[
+ ['orang','person','人','orang-orang = 人们'],['anak','child','孩子','名词'],
+ ['ibu','mother','妈妈','也用作「女士」'],['bapak','father','爸爸','也用作「先生」'],
+ ['teman','friend','朋友','名词'],['hari','day','天','时间'],
+ ['minggu','week','周','葡 domingo'],['bulan','month / moon','月/月亮','一词两义'],
+ ['tahun','year','年','时间'],['sekarang','now','现在','时间'],
+ ['besok','tomorrow','明天','时间'],['kemarin','yesterday','昨天','时间'],
+ ['pagi','morning','早上','selamat pagi 早安'],['malam','night','晚上','selamat malam 晚安'],
+ ['waktu','time','时间','阿拉伯 waqt'],['rumah','house','房子/家','地点'],
+ ['jalan','road / to walk','路/走','名词+动词'],['kota','city','城市','梵语'],
+ ['negara','country','国家','梵语 nagara'],['tempat','place','地方','地点'],
+ ['pasar','market','市场','波斯 bazaar'],['sekolah','school','学校','葡 escola'],
+ ['kamar','room','房间','葡 câmara'],['pintu','door','门','地点'],
+ ['tangan','hand','手','身体'],['kaki','foot / leg','脚','身体'],
+ ['kepala','head','头','也指「首领」'],['mata','eye','眼睛','mata hari = 太阳'],
+ ['hati','liver / heart','心/肝','情感之所在'],['mulut','mouth','嘴','身体'],
+ ['besar','big','大','形容词'],['kecil','small','小','形容词'],
+ ['baik','good','好','baik-baik saja 还好'],['baru','new','新','形容词'],
+ ['lama','old / long (time)','旧/久','形容词'],['panas','hot','热','形容词'],
+ ['dingin','cold','冷','形容词'],['enak','delicious','好吃','万能褒义词'],
+ ['capek','tired','累','口语'],['senang','happy','开心','形容词'],
+ ['banyak','many / much','多','terima kasih banyak'],['sedikit','a little','少/一点','形容词'],
+ ['mahal','expensive','贵','砍价必备'],['murah','cheap','便宜','砍价必备'],
+ ['bekerja','to work','工作','ber + kerja'],['pekerjaan','job','职业','pe + kerja + an'],
+ ['makanan','food','食物','makan + -an'],['minuman','drink','饮料','minum + -an'],
+ ['penulis','writer','作家','pe + tulis'],['menulis','to write','写','me + tulis'],
+ ['berhasil','to succeed','成功','ber + hasil(结果)'],['penghasilan','income','收入','peng+hasil+an'],
+ ['menikah','to get married','结婚','me + nikah(婚)'],['pernikahan','wedding','婚礼','per+nikah+an'],
+ ['kebaikan','goodness','善良','ke + baik + an'],['pertanyaan','question','问题','per+tanya+an'],
+ ['belajar','to study','学习','bel + ajar(教)'],['mengajar','to teach','教','meng + ajar'],
+ ['pelajaran','lesson','课程','pe + ajar + an'],['perjalanan','journey','旅程','per+jalan+an']]}
+];
+// normalise word tuples -> objects
+TIERS.forEach((t,ti)=>{ t.words=t.words.map(w=>({id:w[0],en:w[1],zh:w[2],hint:w[3],tier:ti})); });
+const ALL=TIERS.flatMap(t=>t.words);
+const TOTAL=ALL.length;
+
+/* ============================================================
+   2. MAPS
+   ============================================================ */
+const COLS=20,ROWS=15,TS=16,W=COLS*TS,H=ROWS*TS;
+const MAPS=[
+[ "TTTTTTTTTTTTTTTTTTTT",
+  "T..,...............T",
+  "T..HHHH.....HHHH...T",
+  "T..HHDH.....HDHH...T",
+  "T..................T",
+  "T....ppppppppp.....T",
+  "T....p.......p.....T",
+  "T....p...f...p.....G",
+  "T....p.......p.....T",
+  "T....ppppppppp.....T",
+  "T.......,..........T",
+  "T..HHHH.....bbb....T",
+  "T..HDHH.....bbb....T",
+  "T..............,...T",
+  "TTTTTTTTTTTTTTTTTTTT"],
+[ "TTTTTTTTTTTTTTTTTTTT",
+  "T.mmm...mmm...mmm..T",
+  "T.mmm...mmm...mmm..T",
+  "Tsssssssssssssssss.T",
+  "Ts................sT",
+  "Ts.mmm...mmm...mm.sT",
+  "Es.mmm...mmm...mm.sG",
+  "Ts................sT",
+  "Tsssssssssssssssss.T",
+  "Ts................sT",
+  "Ts.mmm...mmm...mm.sT",
+  "Ts.mmm...mmm...mm.sT",
+  "Ts................sT",
+  "Tssssssssssssssss..T",
+  "TTTTTTTTTTTTTTTTTTTT"],
+[ "TTTTTTTTTTTTTTTTTTTT",
+  "THHHHHH....HHHHHHH.T",
+  "THHDHHH....HHHDHHH.T",
+  "T..................T",
+  "TppppppppppppppppppT",
+  "Tp................pT",
+  "Ep....WWWWWW......pG",
+  "Tp....WWWWWW......pT",
+  "Tp................pT",
+  "TppppppppppppppppppT",
+  "T..................T",
+  "THHHHHH....HHHHHHH.T",
+  "THHHDHH....HHHDHHH.T",
+  "T..................T",
+  "TTTTTTTTTTTTTTTTTTTT"],
+[ "RRRRRRRRRRRRRRRRRRRR",
+  "RFFFFFFFFFFFFFFFFFFR",
+  "RFcFcFcFFFFcFcFcFFFR",
+  "RFFFFFFFFFFFFFFFFFFR",
+  "RFFFFFFFFFFFFFFFFFFR",
+  "RFcFFFFFFFFFFFFFcFFR",
+  "EFFFFFFFFFFFFFFFFFFG",
+  "RFFFFFFFFFFFFFFFFFFR",
+  "RFcFFFFFFFFFFFFFcFFR",
+  "RFFFFFFFFFFFFFFFFFFR",
+  "RFFFFFFFFFFFFFFFFFFR",
+  "RFcFcFcFFFFcFcFcFFFR",
+  "RFFFFFFFFFFFFFFFFFFR",
+  "RFFFFFFFFFFFFFFFFFFR",
+  "RRRRRRRRRRRRRRRRRRRR"],
+[ "TTTTTTTTTTTTTTTTTTTT",
+  "T..T...T....T...T..T",
+  "T..................T",
+  "T.TT..TT...TT..TT..T",
+  "T..................T",
+  "T....b.......b.....T",
+  "E..................T",
+  "T....b...T...b.....T",
+  "T..................T",
+  "T.TT..TT...TT..TT..T",
+  "T..................T",
+  "T..T...T....T...T..T",
+  "T..................T",
+  "T...WWW.......WWW..T",
+  "TTTTTTTTTTTTTTTTTTTT"]
+];
+const SOLID=new Set(['T','H','D','W','R','b','m','c','G']);
+const walkable=(z,c,r)=>{
+  if(c<0||r<0||c>=COLS||r>=ROWS) return false;
+  const t=MAPS[z][r][c];
+  if(t==='G') return S.cleared[z];       // gate opens once tier quota met
+  return !SOLID.has(t);
+};
+
+/* ============================================================
+   3. STATE
+   ============================================================ */
+const SAVE_KEY='petualangan-kata-v1';
+const S={
+  mode:'title', zone:0, learned:new Set(), cleared:[false,false,false,false,false],
+  hearts:5, maxHearts:5, rupiah:0, muted:false,
+  px:80, py:112, dir:'down', vx:0, vy:0, walkT:0,
+  atk:0, hurt:0, enemies:[], chests:[], particles:[], flash:0,
+  msg:'', msgT:0, tick:0, current:null, jTab:0
+};
+const quota=ti=>Math.max(4,Math.round(TIERS[ti].words.length*0.4));
+// key by tier+id: some words are homonyms across tiers (tahu = 豆腐 / 知道)
+const wkey=w=>w.tier+':'+w.id;
+const got=w=>S.learned.has(wkey(w));
+const learnedIn=ti=>TIERS[ti].words.filter(got).length;
+
+function save(){
+  if(S.mode==='title') return;            // don't create a save before the game starts
+  try{localStorage.setItem(SAVE_KEY,JSON.stringify({
+    l:[...S.learned],c:S.cleared,z:S.zone,r:S.rupiah,mh:S.maxHearts}));}catch(e){}
+}
+function load(){
+  try{
+    const d=JSON.parse(localStorage.getItem(SAVE_KEY)||'null'); if(!d)return false;
+    S.learned=new Set(d.l||[]); S.cleared=d.c||S.cleared; S.zone=d.z||0;
+    S.rupiah=d.r||0; S.maxHearts=d.mh||5; S.hearts=S.maxHearts; return true;
+  }catch(e){return false}
+}
+
+/* ============================================================
+   4. AUDIO — TTS (Indonesian) + tiny WebAudio blips
+   ============================================================ */
+let voice=null;
+function pickVoice(){
+  const vs=speechSynthesis.getVoices?speechSynthesis.getVoices():[];
+  voice=vs.find(v=>/^id/i.test(v.lang))||vs.find(v=>/indones/i.test(v.name))||null;
+}
+if(window.speechSynthesis){ pickVoice(); speechSynthesis.onvoiceschanged=pickVoice; }
+function say(text){
+  if(S.muted||!window.speechSynthesis) return;
+  try{
+    speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance(text);
+    u.lang='id-ID'; u.rate=.85; if(voice)u.voice=voice;
+    speechSynthesis.speak(u);
+  }catch(e){}
+}
+let AC=null;
+function blip(freq,dur,type){
+  if(S.muted) return;
+  try{
+    AC=AC||new (window.AudioContext||window.webkitAudioContext)();
+    const o=AC.createOscillator(),g=AC.createGain();
+    o.type=type||'square'; o.frequency.value=freq;
+    g.gain.setValueAtTime(.05,AC.currentTime);
+    g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+dur);
+    o.connect(g); g.connect(AC.destination); o.start(); o.stop(AC.currentTime+dur);
+  }catch(e){}
+}
+
+/* ============================================================
+   5. SPAWNING
+   ============================================================ */
+const rnd=n=>Math.floor(Math.random()*n);
+function freeTile(z,avoid){
+  for(let i=0;i<400;i++){
+    const c=1+rnd(COLS-2), r=1+rnd(ROWS-2);
+    if(!walkable(z,c,r)) continue;
+    if(MAPS[z][r][c]==='G'||MAPS[z][r][c]==='E') continue;
+    const x=c*TS+TS/2, y=r*TS+TS/2;
+    if(Math.hypot(x-S.px,y-S.py)<60) continue;
+    if(avoid&&avoid.some(a=>Math.hypot(x-a.x,y-a.y)<24)) continue;
+    return {x,y};
+  }
+  return {x:W/2,y:H/2};
+}
+function unlearnedWord(ti){
+  const pool=TIERS[ti].words.filter(w=>!got(w));
+  return pool.length?pool[rnd(pool.length)]:TIERS[ti].words[rnd(TIERS[ti].words.length)];
+}
+function spawnEnemy(){
+  if(S.enemies.length>=4) return;
+  const w=unlearnedWord(S.zone);
+  const p=freeTile(S.zone,S.enemies);
+  S.enemies.push({x:p.x,y:p.y,w,dx:0,dy:0,t:rnd(60),hurt:0,bob:rnd(100)});
+}
+function spawnChest(){
+  const p=freeTile(S.zone,S.enemies.concat(S.chests));
+  S.chests.push({x:p.x,y:p.y,open:false});
+}
+function enterZone(z){
+  S.zone=z; S.enemies=[]; S.chests=[]; S.particles=[];
+  const e=MAPS[z].findIndex(r=>r.includes('E'));
+  if(e>=0){ S.px=TS*1.6; S.py=e*TS+TS/2; } else { S.px=6*TS; S.py=7*TS; }
+  for(let i=0;i<3;i++) spawnEnemy();
+  spawnChest();
+  toast(`${TIERS[z].name} · ${TIERS[z].zh}`,150);
+  save();
+}
+function toast(m,t){ S.msg=m; S.msgT=t||110; }
+
+/* ============================================================
+   6. INPUT
+   ============================================================ */
+const keys={};
+addEventListener('keydown',e=>{
+  if(e.key==='Tab'){e.preventDefault(); toggleJournal(); return;}
+  keys[e.key.toLowerCase()]=true; keys[e.key]=true;
+  if([' ','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)) e.preventDefault();
+  handleKey(e.key);
+});
+addEventListener('keyup',e=>{ keys[e.key.toLowerCase()]=false; keys[e.key]=false; });
+document.querySelectorAll('#pad [data-k]').forEach(b=>{
+  const k=b.dataset.k;
+  const on=e=>{e.preventDefault(); keys[k]=true; keys[k.toLowerCase()]=true; handleKey(k);};
+  const off=e=>{e.preventDefault(); keys[k]=false; keys[k.toLowerCase()]=false;};
+  b.addEventListener('touchstart',on,{passive:false}); b.addEventListener('touchend',off,{passive:false});
+  b.addEventListener('mousedown',on); b.addEventListener('mouseup',off); b.addEventListener('mouseleave',off);
+});
+function handleKey(k){
+  const low=k.toLowerCase();
+  if(low==='m'){ S.muted=!S.muted; toast(S.muted?'🔇 静音':'🔊 有声'); return; }
+  if(S.mode==='title'){ if(k===' ') start(false); return; }
+  if(S.mode==='rule'){ if(k===' '||low==='e') closeLayer('lRule'); return; }
+  if(S.mode==='journal'){ if(k===' ') toggleJournal(); return; }
+  if(S.mode==='battle'){
+    if(low==='r'&&S.current){ say(S.current.w.id); return; }
+    if(B.answered){ if(k===' ') B.next(); return; }
+    const n=parseInt(k,10); if(n>=1&&n<=4) chooseOpt(n-1);
+    return;
+  }
+  if(S.mode==='play'){
+    if(k===' ') swing();
+    if(low==='e') interact();
+    if(low==='r'){ const n=nearestWordSource(); if(n) say(n); }
+  }
+}
+
+/* ============================================================
+   7. PLAYER / WORLD UPDATE
+   ============================================================ */
+function swing(){ if(S.atk<=0){ S.atk=14; blip(660,.06); } }
+function elderPos(z){ return {x:9*TS+TS/2,y:4*TS+TS/2}; }
+function nearestWordSource(){
+  let best=null,bd=30;
+  S.enemies.forEach(e=>{const d=Math.hypot(e.x-S.px,e.y-S.py); if(d<bd){bd=d;best=e.w.id;}});
+  return best;
+}
+function interact(){
+  const el=elderPos(S.zone);
+  if(Math.hypot(el.x-S.px,el.y-S.py)<26){ showRule(S.zone); return; }
+  for(const c of S.chests){
+    if(!c.open&&Math.hypot(c.x-S.px,c.y-S.py)<20){
+      c.open=true; blip(880,.12);
+      const w=unlearnedWord(S.zone);
+      S.learned.add(wkey(w)); S.rupiah+=5; say(w.id);
+      burst(c.x,c.y,'#f5c542');
+      toast(`🎁 ${w.id} = ${w.zh}  (+5 Rp)`,190);
+      checkClear(); save();
+      return;
+    }
+  }
+  toast('这里没什么可做的。');
+}
+function move(dt){
+  let dx=0,dy=0;
+  if(keys['arrowleft']||keys['ArrowLeft']||keys['a'])dx-=1;
+  if(keys['arrowright']||keys['ArrowRight']||keys['d'])dx+=1;
+  if(keys['arrowup']||keys['ArrowUp']||keys['w'])dy-=1;
+  if(keys['arrowdown']||keys['ArrowDown']||keys['s'])dy+=1;
+  if(dx&&dy){dx*=.707;dy*=.707;}
+  if(dx||dy){
+    S.dir = Math.abs(dx)>Math.abs(dy) ? (dx<0?'left':'right') : (dy<0?'up':'down');
+    S.walkT+=dt;
+  } else S.walkT=0;
+  const sp=1.35*dt;
+  tryMove(dx*sp,0); tryMove(0,dy*sp);
+}
+function tryMove(dx,dy){
+  if(!dx&&!dy) return;
+  const nx=S.px+dx, ny=S.py+dy, r=5;
+  const pts=[[nx-r,ny-r+3],[nx+r,ny-r+3],[nx-r,ny+r],[nx+r,ny+r]];
+  for(const [x,y] of pts){
+    if(!walkable(S.zone,Math.floor(x/TS),Math.floor(y/TS))) return;
+  }
+  S.px=nx; S.py=ny;
+  // gate / entrance transitions
+  const c=Math.floor(S.px/TS), r2=Math.floor(S.py/TS), t=MAPS[S.zone][r2][c];
+  if(t==='G'&&S.cleared[S.zone]&&S.zone<4){ blip(990,.2); enterZone(S.zone+1); }
+  if(t==='E'&&S.zone>0){
+    const pz=S.zone-1; S.zone=pz; S.enemies=[]; S.chests=[]; S.particles=[];
+    S.px=(COLS-2)*TS; S.py=7*TS+TS/2;
+    for(let i=0;i<3;i++)spawnEnemy(); spawnChest();
+    toast(`↩ ${TIERS[pz].name}`,120); save();
+  }
+}
+function updateEnemies(dt){
+  S.enemies.forEach(e=>{
+    e.t-=dt; e.bob+=dt;
+    if(e.t<=0){
+      const a=Math.random()*Math.PI*2;
+      e.dx=Math.cos(a)*.32; e.dy=Math.sin(a)*.32; e.t=40+rnd(70);
+    }
+    if(e.hurt>0){ e.hurt-=dt; }
+    const nx=e.x+e.dx*dt, ny=e.y+e.dy*dt;
+    if(walkable(S.zone,Math.floor(nx/TS),Math.floor(e.y/TS))) e.x=nx; else e.dx*=-1;
+    if(walkable(S.zone,Math.floor(e.x/TS),Math.floor(ny/TS))) e.y=ny; else e.dy*=-1;
+    // touch damage
+    if(S.hurt<=0&&Math.hypot(e.x-S.px,e.y-S.py)<11){ damage(); }
+  });
+  // sword hit
+  if(S.atk>6){
+    const o={left:[-13,0],right:[13,0],up:[0,-13],down:[0,13]}[S.dir];
+    const sx=S.px+o[0], sy=S.py+o[1];
+    for(let i=S.enemies.length-1;i>=0;i--){
+      const e=S.enemies[i];
+      if(Math.hypot(e.x-sx,e.y-sy)<13){ startBattle(e,i); break; }
+    }
+  }
+}
+function damage(){
+  S.hearts--; S.hurt=50; S.flash=8; blip(180,.18,'sawtooth');
+  if(S.hearts<=0){
+    S.hearts=S.maxHearts; toast('💀 你倒下了…但词还在。回到起点。',170);
+    const e=MAPS[S.zone].findIndex(r=>r.includes('E'));
+    S.px = e>=0?TS*1.6:6*TS; S.py = e>=0?e*TS+TS/2:7*TS;
+  }
+}
+function burst(x,y,col){
+  for(let i=0;i<14;i++){
+    const a=Math.random()*Math.PI*2, s=.5+Math.random()*1.6;
+    S.particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:26,col});
+  }
+}
+function checkClear(){
+  const z=S.zone;
+  if(!S.cleared[z]&&learnedIn(z)>=quota(z)){
+    S.cleared[z]=true; blip(1200,.3);
+    toast(z<4?'🔑 大门开启了！向右前进 →':'🏆 你走完了五片土地！',230);
+  }
+}
+
+/* ============================================================
+   8. BATTLE / QUIZ
+   ============================================================ */
+const L={ rule:document.getElementById('lRule'), battle:document.getElementById('lBattle'),
+          journal:document.getElementById('lJournal'), title:document.getElementById('lTitle') };
+const B={answered:false,idx:0,next:null,eIdx:0};
+const $=id=>document.getElementById(id);
+
+function shuffle(a){ for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]];} return a; }
+
+const QTYPES=[
+  {ask:'这个印尼语词是什么意思？',face:w=>w.id,   opt:w=>w.zh, speak:true},
+  {ask:'下面哪个是它的印尼语？',   face:w=>w.zh,   opt:w=>w.id, speak:false},
+  {ask:'English → Bahasa Indonesia', face:w=>w.en, opt:w=>w.id, speak:false},
+  {ask:'🔊 听发音，选出正确的词（R 重听）', face:()=>'🔊', opt:w=>w.id, speak:true}
+];
+
+function startBattle(enemy,idx){
+  S.mode='battle'; S.atk=0; B.answered=false; B.eIdx=idx;
+  const w=enemy.w, t=TIERS[w.tier];
+  const qt=QTYPES[rnd(QTYPES.length)];
+  S.current={w,qt};
+  // distractors from same tier, different word
+  const pool=shuffle(t.words.filter(x=>x.id!==w.id)).slice(0,3);
+  const opts=shuffle([w,...pool]);
+  B.correct=opts.indexOf(w);
+
+  $('bTag').textContent=`${t.name} · ${t.zh} — ${t.sub}`;
+  $('bWord').textContent=qt.face(w);
+  $('bAsk').textContent=qt.ask;
+  $('bVerdict').innerHTML='';
+  $('bNext').style.display='none';
+  const box=$('bOpts'); box.innerHTML='';
+  opts.forEach((o,i)=>{
+    const b=document.createElement('button');
+    b.className='opt'; b.innerHTML=`<b>${i+1}</b><span>${qt.opt(o)}</span>`;
+    b.onclick=()=>chooseOpt(i);
+    box.appendChild(b);
+  });
+  if(qt.speak) setTimeout(()=>say(w.id),240);
+  L.battle.classList.add('on');
+  B.next=()=>{ L.battle.classList.remove('on'); S.mode='play'; };
+}
+
+function chooseOpt(i){
+  if(B.answered) return; B.answered=true;
+  const w=S.current.w, t=TIERS[w.tier];
+  const btns=[...$('bOpts').children];
+  btns[B.correct].classList.add('good');
+  const ok = i===B.correct;
+  if(!ok) btns[i].classList.add('bad');
+
+  if(ok){
+    S.learned.add(wkey(w)); S.rupiah+=3; blip(880,.1); say(w.id);
+    const e=S.enemies[B.eIdx];
+    if(e){ burst(e.x,e.y,TIERS[S.zone].hue); S.enemies.splice(B.eIdx,1); }
+    $('bVerdict').innerHTML=
+      `<span class="ok">✔ Benar! 答对了</span> &nbsp;+3 Rp<br>`+
+      `<b style="color:#f5c542">${w.id}</b> = ${w.zh} = <i>${w.en}</i><br>`+
+      `<span style="color:#7fd3a6">规律：${w.hint}</span>`;
+    setTimeout(()=>{ checkClear(); if(S.enemies.length<3) spawnEnemy(); save(); },40);
+  }else{
+    damage();
+    const e=S.enemies[B.eIdx];
+    if(e){ e.hurt=30; e.dx=(e.x-S.px)*.02; e.dy=(e.y-S.py)*.02; e.t=40; }
+    $('bVerdict').innerHTML=
+      `<span class="no">✘ Salah! 答错了</span> —— 词兽逃走了<br>`+
+      `<b style="color:#f5c542">${w.id}</b> = ${w.zh} = <i>${w.en}</i><br>`+
+      `<span style="color:#7fd3a6">规律：${w.hint}</span>`;
+    say(w.id);
+  }
+  $('bNext').style.display='flex';
+}
+$('bNextBtn').onclick=()=>B.next();
+
+/* ============================================================
+   9. LAYERS: rule / journal / title
+   ============================================================ */
+function showRule(z){
+  const t=TIERS[z];
+  $('rTitle').textContent=t.rule.title;
+  $('rTag').textContent=`${t.elder} · ${t.name} — 进度 ${learnedIn(z)}/${quota(z)} 词（开门条件）`;
+  $('rBody').textContent=t.rule.body;
+  L.rule.classList.add('on'); S.mode='rule';
+}
+function closeLayer(id){ document.getElementById(id).classList.remove('on'); S.mode='play'; }
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>{
+  const id=b.dataset.close;
+  if(id==='lJournal') toggleJournal(); else closeLayer(id);
+});
+
+function toggleJournal(){
+  if(S.mode==='battle'||S.mode==='title') return;
+  if(S.mode==='journal'){ L.journal.classList.remove('on'); S.mode='play'; return; }
+  renderJournal(); L.journal.classList.add('on'); S.mode='journal';
+}
+function renderJournal(){
+  $('jCount').textContent=`已掌握 ${S.learned.size} / ${TOTAL} 词 · 💰 ${S.rupiah} Rupiah`;
+  const tabs=$('jTabs'); tabs.innerHTML='';
+  TIERS.forEach((t,i)=>{
+    const b=document.createElement('button');
+    b.textContent=`${t.zh} ${learnedIn(i)}/${t.words.length}`;
+    if(i===S.jTab)b.className='on';
+    b.onclick=()=>{S.jTab=i; renderJournal();};
+    tabs.appendChild(b);
+  });
+  const g=$('jGrid'); g.innerHTML='';
+  TIERS[S.jTab].words.forEach(w=>{
+    const have=got(w);
+    const d=document.createElement('div');
+    d.className='jcard'+(have?'':' locked');
+    d.innerHTML = have
+      ? `<div class="i">${w.id} 🔊</div><div>${w.zh}</div><div class="e">${w.en}</div><div class="h">${w.hint}</div>`
+      : `<div class="i">???</div><div>???</div><div class="e">${w.en}</div><div class="h">未捕获</div>`;
+    if(have){ d.onclick=()=>say(w.id); d.style.cursor='pointer'; }
+    g.appendChild(d);
+  });
+}
+$('jReset').onclick=()=>{
+  if(!confirm('确定要清空所有进度吗？')) return;
+  try{localStorage.removeItem(SAVE_KEY);}catch(e){}
+  S.learned=new Set(); S.cleared=[false,false,false,false,false];
+  S.rupiah=0; S.zone=0; S.hearts=S.maxHearts=5;
+  toggleJournal(); enterZone(0);
+};
+
+function start(cont){
+  if(cont) load();
+  L.title.classList.remove('on'); S.mode='play';
+  enterZone(S.zone);
+  if(!cont) setTimeout(()=>showRule(0),500);
+}
+$('startBtn').onclick=()=>start(false);
+$('contBtn').onclick=()=>start(true);
+if(localStorage.getItem(SAVE_KEY)) $('contBtn').style.display='inline-block';
+
+/* ============================================================
+   10. RENDER
+   ============================================================ */
+const cv=$('cv'), g=cv.getContext('2d');
+g.imageSmoothingEnabled=false;
+const hash=(x,y)=>{const n=Math.sin(x*127.1+y*311.7)*43758.5453; return n-Math.floor(n);};
+
+function drawTile(t,c,r,z){
+  const x=c*TS,y=r*TS,h=hash(c,r);
+  const grassA='#2f6b38',grassB='#356f3d',sandA='#c9ab6d',stoneA='#6b6480',floorA='#8d8399';
+  switch(t){
+    case '.': case ',': case 'f': case 'G': case 'E':
+      g.fillStyle = h>.5?grassA:grassB; g.fillRect(x,y,TS,TS);
+      if(h>.82){ g.fillStyle='#3f8046'; g.fillRect(x+3+((h*7)|0),y+5,2,1); g.fillRect(x+9,y+11,2,1); }
+      if(t===','){ g.fillStyle='#4b9153'; g.fillRect(x+6,y+6,1,4); g.fillRect(x+8,y+4,1,6); }
+      if(t==='f'){ g.fillStyle='#e86f9e'; g.fillRect(x+6,y+6,3,3); g.fillStyle='#f5c542'; g.fillRect(x+7,y+7,1,1); }
+      break;
+    case 'p': g.fillStyle='#9c8460'; g.fillRect(x,y,TS,TS);
+      g.fillStyle= h>.5?'#a98f68':'#8f7856'; g.fillRect(x+((h*10)|0),y+((h*9)|0),4,3); break;
+    case 's': g.fillStyle=sandA; g.fillRect(x,y,TS,TS);
+      g.fillStyle='#d6ba7d'; g.fillRect(x+((h*11)|0),y+((h*12)|0),3,2); break;
+    case 'F': g.fillStyle=floorA; g.fillRect(x,y,TS,TS);
+      g.strokeStyle='#736a86'; g.strokeRect(x+.5,y+.5,TS-1,TS-1); break;
+    case 'R': g.fillStyle=stoneA; g.fillRect(x,y,TS,TS);
+      g.fillStyle='#544e66'; g.fillRect(x+2,y+2,5,4); g.fillRect(x+9,y+8,5,5); break;
+    case 'T':
+      g.fillStyle=grassB; g.fillRect(x,y,TS,TS);
+      g.fillStyle='#5a3a22'; g.fillRect(x+7,y+9,3,6);
+      g.fillStyle='#1f5a2c'; circle(x+8,y+7,7);
+      g.fillStyle='#2b7a3a'; circle(x+6,y+6,5);
+      g.fillStyle='#3f9b4e'; circle(x+9,y+5,3); break;
+    case 'b': g.fillStyle=grassA; g.fillRect(x,y,TS,TS);
+      g.fillStyle='#25652f'; circle(x+8,y+9,6);
+      g.fillStyle='#357a3f'; circle(x+6,y+8,4);
+      g.fillStyle='#e4564a'; g.fillRect(x+10,y+7,2,2); break;
+    case 'W': {
+      const wv=Math.sin((S.tick*.05)+c*.7+r*.4);
+      g.fillStyle='#2a5c9c'; g.fillRect(x,y,TS,TS);
+      g.fillStyle='#3f7ec4'; g.fillRect(x,y+6+wv*1.4,TS,3);
+      g.fillStyle='#84b7ea'; g.fillRect(x+3,y+3+wv,4,1); break; }
+    case 'H':
+      g.fillStyle='#8a5f3c'; g.fillRect(x,y,TS,TS);
+      g.fillStyle='#6f4a2d'; g.fillRect(x,y,TS,3);
+      g.fillStyle='#a8794f'; g.fillRect(x+2,y+5,TS-4,1);
+      if(h>.6){ g.fillStyle='#f5d98a'; g.fillRect(x+5,y+7,5,5); g.fillStyle='#6f4a2d'; g.fillRect(x+7,y+7,1,5);} break;
+    case 'D': g.fillStyle='#8a5f3c'; g.fillRect(x,y,TS,TS);
+      g.fillStyle='#4a3018'; g.fillRect(x+3,y+3,10,13);
+      g.fillStyle='#f5c542'; g.fillRect(x+10,y+9,2,2); break;
+    case 'm':
+      g.fillStyle=sandA; g.fillRect(x,y,TS,TS);
+      g.fillStyle='#7a4a2c'; g.fillRect(x+1,y+8,TS-2,7);
+      g.fillStyle= h>.5?'#e4564a':'#f5c542'; g.fillRect(x+1,y+3,TS-2,5);
+      g.fillStyle='#fff'; g.fillRect(x+1+((h*8)|0),y+3,2,5); break;
+    case 'c':
+      g.fillStyle=floorA; g.fillRect(x,y,TS,TS);
+      g.fillStyle='#cfc4dd'; g.fillRect(x+3,y+1,10,14);
+      g.fillStyle='#a79ab8'; g.fillRect(x+3,y+1,10,2); g.fillRect(x+3,y+13,10,2);
+      g.fillStyle='#8d8299'; g.fillRect(x+6,y+3,1,10); break;
+  }
+  // gate rendering on top of grass
+  if(t==='G'){
+    const open=S.cleared[z];
+    g.fillStyle=open?'#f5c542':'#5b4a2a';
+    g.fillRect(x+1,y,TS-2,TS);
+    g.fillStyle=open?'#fff3c4':'#3b2f1a';
+    g.fillRect(x+3,y+2,TS-6,TS-4);
+    if(open){ g.fillStyle='#f5c542'; g.fillRect(x+6,y+5,4,6); }
+    else { g.fillStyle='#c0b6d6'; g.fillRect(x+6,y+6,4,5); g.fillRect(x+7,y+3,2,3); }
+  }
+  if(t==='E'){ g.fillStyle='rgba(140,120,200,.55)'; g.fillRect(x,y,3,TS); }
+}
+function circle(x,y,r){ g.beginPath(); g.arc(x,y,r,0,7); g.fill(); }
+
+function drawHero(x,y,dir,walking,atk,hurt){
+  if(hurt>0 && ((S.tick/4)|0)%2) return;
+  const bob = walking? Math.sin(S.tick*.32)*1 : 0;
+  y+=bob;
+  const K='#17121f', SK='#f6c9a2', TU='#46b95a', TUD='#2e7d3c', PA='#47608f', GO='#f5c542';
+  // shadow
+  g.fillStyle='rgba(0,0,0,.28)'; g.beginPath(); g.ellipse(x,y+8,6,2.5,0,0,7); g.fill();
+  // legs
+  const stride = walking? Math.sin(S.tick*.32)*2 : 0;
+  g.fillStyle=PA; g.fillRect(x-4,y+3,3,5+stride*0); g.fillRect(x+1,y+3,3,5);
+  g.fillStyle=K; g.fillRect(x-4,y+7+ (walking?Math.max(0,stride):0),3,2);
+  g.fillRect(x+1,y+7+(walking?Math.max(0,-stride):0),3,2);
+  // tunic
+  g.fillStyle=TU; g.fillRect(x-5,y-3,10,7);
+  g.fillStyle=TUD; g.fillRect(x-5,y+2,10,2);
+  g.fillStyle=GO; g.fillRect(x-5,y+1,10,1);
+  // arms
+  g.fillStyle=SK; g.fillRect(x-6,y-1,2,4); g.fillRect(x+4,y-1,2,4);
+  // head
+  g.fillStyle=SK; g.fillRect(x-4,y-10,8,7);
+  g.fillStyle='#8a5a2b'; g.fillRect(x-5,y-12,10,4);
+  g.fillStyle=TU; g.fillRect(x-5,y-13,10,3); g.fillRect(x+4,y-13,3,4); // pointed cap
+  g.fillStyle=K;
+  if(dir==='down'){ g.fillRect(x-2,y-7,1,2); g.fillRect(x+1,y-7,1,2); }
+  if(dir==='up'){ g.fillStyle='#8a5a2b'; g.fillRect(x-4,y-10,8,5); }
+  if(dir==='left'){ g.fillRect(x-3,y-7,1,2); }
+  if(dir==='right'){ g.fillRect(x+2,y-7,1,2); }
+  // sword
+  if(atk>0){
+    const p=1-atk/14, len=9+p*5;
+    g.fillStyle='#e7ecf5'; g.strokeStyle='#aab4c8';
+    const o={left:[-1,0],right:[1,0],up:[0,-1],down:[0,1]}[dir];
+    const sx=x+o[0]*7, sy=y+o[1]*7-2;
+    if(o[0]){ g.fillRect(sx+(o[0]<0?-len:0),sy-1,len,3); g.fillStyle=GO; g.fillRect(sx+(o[0]<0?-2:0),sy-3,2,7); }
+    else { g.fillRect(sx-1,sy+(o[1]<0?-len:0),3,len); g.fillStyle=GO; g.fillRect(sx-3,sy+(o[1]<0?-2:0),7,2); }
+    g.globalAlpha=.35; g.fillStyle='#fff';
+    g.beginPath(); g.arc(x,y-2,13,0,7); g.fill(); g.globalAlpha=1;
+  }
+}
+
+function drawEnemy(e){
+  if(e.hurt>0 && ((S.tick/3)|0)%2) return;
+  const bob=Math.sin(e.bob*.09)*1.6, x=e.x, y=e.y+bob;
+  const col=TIERS[S.zone].hue;
+  g.fillStyle='rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(x,e.y+7,6,2.4,0,0,7); g.fill();
+  // body blob
+  g.fillStyle=col; circle(x,y,7);
+  g.fillStyle='rgba(255,255,255,.22)'; circle(x-2,y-2,3);
+  g.fillStyle='#17121f'; g.fillRect(x-3,y-2,2,3); g.fillRect(x+1,y-2,2,3);
+  g.fillStyle='#fff'; g.fillRect(x-3,y-2,1,1); g.fillRect(x+1,y-2,1,1);
+  g.fillStyle='#17121f'; g.fillRect(x-2,y+3,4,1);
+  // little horns
+  g.fillStyle=col; g.fillRect(x-6,y-7,2,2); g.fillRect(x+4,y-7,2,2);
+  // floating first letter
+  g.font='bold 7px monospace'; g.textAlign='center';
+  g.fillStyle='rgba(0,0,0,.55)'; g.fillRect(x-6,y-16,12,8);
+  g.fillStyle='#fff'; g.fillText(e.w.id[0].toUpperCase(),x,y-10);
+}
+
+function drawChest(c){
+  const y=c.y+(c.open?0:Math.sin(S.tick*.08)*.6);
+  g.fillStyle='rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(c.x,c.y+6,6,2.2,0,0,7); g.fill();
+  g.fillStyle=c.open?'#6b5a3a':'#8a5f2c'; g.fillRect(c.x-6,y-4,12,9);
+  g.fillStyle=c.open?'#4a3f2a':'#b07f3c'; g.fillRect(c.x-6,y-6,12,3);
+  g.fillStyle='#f5c542'; g.fillRect(c.x-1,y-3,2,4);
+  if(!c.open){ g.fillStyle='rgba(245,197,66,'+(0.3+0.25*Math.sin(S.tick*.12))+')';
+    circle(c.x,y-1,9); }
+}
+
+function drawElder(){
+  const p=elderPos(S.zone), t=TIERS[S.zone];
+  const y=p.y+Math.sin(S.tick*.05)*.8;
+  g.fillStyle='rgba(0,0,0,.28)'; g.beginPath(); g.ellipse(p.x,p.y+8,6,2.4,0,0,7); g.fill();
+  g.fillStyle='#d8d2e8'; g.fillRect(p.x-5,y-4,10,12);            // robe
+  g.fillStyle=t.hue;   g.fillRect(p.x-5,y+4,10,3);
+  g.fillStyle='#f6c9a2'; g.fillRect(p.x-4,y-11,8,7);              // face
+  g.fillStyle='#e8e3f5'; g.fillRect(p.x-5,y-13,10,3);             // hair
+  g.fillStyle='#e8e3f5'; g.fillRect(p.x-3,y-5,6,5);               // beard
+  g.fillStyle='#17121f'; g.fillRect(p.x-2,y-8,1,1); g.fillRect(p.x+1,y-8,1,1);
+  g.fillStyle='#8a5f3c'; g.fillRect(p.x+6,y-12,1,18);             // staff
+  g.fillStyle='#f5c542'; circle(p.x+6.5,y-13,2);
+  // "!" prompt when close
+  if(Math.hypot(p.x-S.px,p.y-S.py)<28){
+    g.font='bold 9px monospace'; g.textAlign='center';
+    g.fillStyle='rgba(0,0,0,.6)'; g.fillRect(p.x-4,y-24,9,10);
+    g.fillStyle='#f5c542'; g.fillText('E',p.x,y-16);
+  }
+}
+
+// HUD lives in the DOM: at 320px canvas width upscaled ~3x, CJK glyphs on canvas
+// turn to mush. DOM text stays crisp at any scale.
+let hudSig='';
+function syncHUD(){
+  const t=TIERS[S.zone], need=quota(S.zone), have=learnedIn(S.zone),
+        done=Math.min(have,need), clear=S.cleared[S.zone];
+  const sig=[S.hearts,S.maxHearts,S.rupiah,S.zone,have,clear,S.learned.size].join('|');
+  if(sig===hudSig) return; hudSig=sig;
+
+  $('hearts').innerHTML =
+    '<span class="f">'+'♥'.repeat(S.hearts)+'</span>'+
+    '<span class="e">'+'♥'.repeat(Math.max(0,S.maxHearts-S.hearts))+'</span>';
+  $('rp').textContent='Rp '+S.rupiah;
+  $('zoneName').textContent=`${t.zh} · ${t.name}  ${have}/${t.words.length}`;
+  $('barLeft').textContent = clear
+    ? (S.zone<4?'🔑 门已开启 —— 向右前进 →':'★ 五片土地全部通关')
+    : `距开门还需 ${need-done} 词`;
+  $('barRight').textContent=`总计 ${S.learned.size}/${TOTAL}`;
+  const f=$('barFill');
+  f.style.width=(100*done/need)+'%';
+  f.style.background=clear?'#f5c542':t.hue;
+}
+function syncToast(){
+  const el=$('toast');
+  if(S.msgT>0){
+    if(el.textContent!==S.msg) el.textContent=S.msg;
+    el.style.borderColor=TIERS[S.zone].hue;
+    el.classList.add('on');
+  } else el.classList.remove('on');
+}
+
+function render(){
+  const z=S.zone;
+  for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++) drawTile(MAPS[z][r][c],c,r,z);
+  S.chests.forEach(drawChest);
+  drawElder();
+  const ents=[...S.enemies.map(e=>({y:e.y,d:()=>drawEnemy(e)})),
+              {y:S.py,d:()=>drawHero(S.px,S.py,S.dir,S.walkT>0,S.atk,S.hurt)}];
+  ents.sort((a,b)=>a.y-b.y).forEach(e=>e.d());
+  S.particles.forEach(p=>{ g.globalAlpha=Math.max(0,p.life/26); g.fillStyle=p.col;
+    g.fillRect(p.x,p.y,2,2); g.globalAlpha=1; });
+  if(S.flash>0){ g.fillStyle='rgba(228,86,74,'+(S.flash/20)+')'; g.fillRect(0,0,W,H); }
+  syncHUD(); syncToast();
+}
+
+/* ============================================================
+   11. LOOP
+   ============================================================ */
+let last=performance.now();
+function loop(now){
+  const dt=Math.min(3,(now-last)/16.67); last=now; S.tick+=dt;
+  if(S.mode==='play'){
+    move(dt); updateEnemies(dt);
+    if(S.atk>0)S.atk-=dt; if(S.hurt>0)S.hurt-=dt; if(S.flash>0)S.flash-=dt;
+    if(S.enemies.length<3 && S.tick%120<dt) spawnEnemy();
+    if(S.chests.length<2 && S.tick%600<dt) spawnChest();
+  }
+  if(S.msgT>0)S.msgT-=dt;
+  S.particles=S.particles.filter(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.05;p.life-=dt;return p.life>0;});
+  render();
+  requestAnimationFrame(loop);
+}
+enterZone(0); S.mode='title';
+requestAnimationFrame(loop);
+</script>
